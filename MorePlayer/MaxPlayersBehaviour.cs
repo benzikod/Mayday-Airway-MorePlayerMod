@@ -18,8 +18,7 @@ namespace MorePlayer
         private const string LabelName = "MaydayPauseMaxPlayersLabel";
         private const string SelName = "MaydayPauseMaxPlayersSel";
 
-        // Nothing here is frame-accurate, so poll a few times a second to keep the static UIRoot
-        // lookup and the Steam calls off the hot path.
+        // Only network cap reconciliation is throttled; menu visibility follows the current role.
         private const float PollInterval = 0.15f;
 
         // UIRoot.pause and PauseScreen.inviteBtn are not public in the shipping assembly, so they are
@@ -28,6 +27,7 @@ namespace MorePlayer
         private static FieldInfo _inviteField;
 
         private readonly CrewListLayout _crewLayout = new CrewListLayout();
+        private PauseScreen _selectorPause;
         private GameObject _row;
         private UISelector _sel;
         private float _nextPoll;
@@ -48,8 +48,8 @@ namespace MorePlayer
             try
             {
                 UIRoot root = UIRoot.Instance;
-                if (root == null) return;
-                PauseScreen pause = GetPause(root);
+                PauseScreen pause = root == null ? null : GetPause(root);
+                RefreshSelector(pause);
                 if (pause != null && pause.IsOpen) _crewLayout.Refresh(pause);
             }
             catch (Exception e)
@@ -57,7 +57,7 @@ namespace MorePlayer
                 if (!_loggedCrewError)
                 {
                     _loggedCrewError = true;
-                    MaxLog.Warn("pause crew layout: " + e);
+                    MaxLog.Warn("pause menu: " + e);
                 }
             }
         }
@@ -68,27 +68,30 @@ namespace MorePlayer
             if (now < _nextPoll) return;
             _nextPoll = now + PollInterval;
 
-            // 1) Enforce the cap on every layer the vanilla build would otherwise clamp back to 4.
+            // Enforce the cap on every layer the vanilla build would otherwise clamp back to 4.
             MaxPlayersCore.Apply();
+        }
 
-            // 2) The control only makes sense server-side; bail before touching any UI while we are
-            //    in the main menu / lobby (this Update runs from boot).
-            if (!Mirror.NetworkServer.active) return;
-
-            UIRoot root = UIRoot.Instance;
-            if (root == null)
+        private void RefreshSelector(PauseScreen pause)
+        {
+            if (pause != null && _selectorPause != pause)
             {
-                // the whole UI was torn down; drop stale handles so we rebuild next session
+                if (_row != null)
+                {
+                    _row.SetActive(false);
+                    Destroy(_row);
+                }
                 _row = null;
                 _sel = null;
-                return;
+                _selectorPause = pause;
             }
 
-            // Read the backing field (root.pause), NOT the UIRoot.Pause property: the property asks
-            // the game to lazily build the pause screen, which must stay the game's decision. The
-            // field read never constructs the screen.
-            PauseScreen pause = GetPause(root);
-            if (pause == null || !pause.IsOpen) return;
+            // PauseScreen can survive a host -> guest transition; hide the entire layout slot.
+            if (!Mirror.NetworkServer.active || pause == null || !pause.IsOpen)
+            {
+                if (_row != null && _row.activeSelf) _row.SetActive(false);
+                return;
+            }
 
             if (_row == null)
             {
@@ -96,6 +99,7 @@ namespace MorePlayer
                 Build(pause);
             }
             if (_sel == null) return;
+            if (!_row.activeSelf) _row.SetActive(true);
 
             // keep the selector in sync if the value was changed elsewhere (e.g. the config file)
             int want = ClampIndex(MaxPlayersCore.Limit - MaxPlayersCore.MinLimit);
@@ -148,6 +152,7 @@ namespace MorePlayer
 
         private static PauseScreen GetPause(UIRoot root)
         {
+            // Reading the backing field avoids constructing the screen before the game needs it.
             if (_pauseField == null)
                 _pauseField = typeof(UIRoot).GetField(
                     "pause", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -172,6 +177,8 @@ namespace MorePlayer
 
         private void OnChanged(int index)
         {
+            if (!Mirror.NetworkServer.active || _selectorPause == null || !_selectorPause.IsOpen ||
+                _row == null || !_row.activeInHierarchy) return;
             MaxPlayersCore.SetLimit(MaxPlayersCore.MinLimit + index);
         }
     }

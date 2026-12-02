@@ -9,8 +9,8 @@ namespace MorePlayer
     internal sealed class CrewListLayout
     {
         private const float CompactScale = 0.8f;
-        private const float CardHeight = 52f;
-        private const float ControlGap = 6f;
+        private const float CardHeight = 46f;
+        private const float ControlGap = 4f;
 
         private static readonly FieldInfo CrewListField = typeof(PauseScreen).GetField(
             "crewList", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -49,7 +49,17 @@ namespace MorePlayer
 
             // RebuildCrew replaces all rows, even if the member count did not change.
             for (int i = 0; i < count; i++)
-                if (_list.GetChild(i) is RectTransform row && row.name == "Member") FitMember(row);
+                if (_list.GetChild(i) is RectTransform row && row.name == "Member")
+                {
+                    FitMember(row);
+                    var name = row.Find("Name")?.GetComponent<UIText>();
+                    if (name != null && !name.GetComponent<CrewNameHover>())
+                        name.gameObject.AddComponent<CrewNameHover>().Bind(name, _scroll.viewport);
+
+                    foreach (var button in row.GetComponentsInChildren<UIButton>(true))
+                        if (!button.GetComponent<CrewButtonLift>())
+                            button.gameObject.AddComponent<CrewButtonLift>().Bind(_scroll.viewport);
+                }
 
             _rowCount = count;
             _lastRow = last;
@@ -96,15 +106,18 @@ namespace MorePlayer
         {
             var slot = row.GetComponent<LayoutElement>();
             var layout = row.GetComponent<HorizontalLayoutGroup>();
-            if (slot == null || layout == null || slot.minHeight >= 0f) return;
+            if (slot == null || layout == null) return;
 
             var texts = row.Find("Texts");
             var name = texts?.Find("Name");
             var status = texts?.Find("StatusLine");
             if (name == null || status == null) return;
 
-            layout.padding = UIF.Pad(10, 8, 6, 6);
+            // The largest native control is the 50-unit mute button, now 40 units.
+            layout.padding = UIF.Pad(8, 8, 3, 3);
             layout.spacing = ControlGap;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childForceExpandHeight = false;
             slot.minHeight = slot.preferredHeight = CardHeight;
             slot.flexibleHeight = 0f;
 
@@ -191,7 +204,7 @@ namespace MorePlayer
             if (!(volume.Find("Area") is RectTransform area) ||
                 !(volume.Find("Value") is RectTransform value)) return;
 
-            SetSlot(volume, 132f, 32f);
+            SetSlot(volume, 124f, 28f);
             value.sizeDelta = new Vector2(56f, value.sizeDelta.y);
             area.offsetMax = new Vector2(-60f, area.offsetMax.y);
             ScaleText(value);
