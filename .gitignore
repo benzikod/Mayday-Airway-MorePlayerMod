@@ -1,0 +1,14 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+dist/
+*.dll
+*.exe
+*.pdb
+*.zip
+*.log
+*.cfg
+*.csproj.user
+.env
+.env.*
+steam_appid.txt
