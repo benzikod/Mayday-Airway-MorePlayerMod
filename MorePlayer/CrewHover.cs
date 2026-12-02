@@ -152,6 +152,7 @@ namespace MorePlayer
         private Canvas _layer;
         private GraphicRaycaster _raycaster;
         private Graphic[] _masked;
+        private bool _lifted;
 
         public void Bind(RectTransform viewport)
         {
@@ -185,10 +186,16 @@ namespace MorePlayer
                 _masked = System.Array.FindAll(GetComponentsInChildren<Graphic>(true),
                     graphic => graphic is MaskableGraphic maskable && maskable.maskable);
             }
-            if (_layer.overrideSorting != lifted)
+
+            if (_lifted != lifted)
             {
-                _layer.enabled = lifted;
+                _lifted = lifted;
+                // A nested canvas silently ignores overrideSorting while disabled, so
+                // toggle it back on first; otherwise the flag sticks and every later
+                // lift is skipped, leaving the enlarged button clipped by the mask.
+                _layer.enabled = true;
                 _layer.overrideSorting = lifted;
+                _layer.enabled = lifted;
                 _raycaster.enabled = lifted;
                 foreach (var graphic in _masked)
                     if (graphic is MaskableGraphic maskable && maskable != null) maskable.maskable = !lifted;
