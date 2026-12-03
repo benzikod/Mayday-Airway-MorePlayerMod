@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using Mayday;
 using Mayday.UI;
 using TMPro;
 using UnityEngine;
@@ -29,10 +30,27 @@ namespace MorePlayer
         private readonly CrewListLayout _crewLayout = new CrewListLayout();
         private PauseScreen _selectorPause;
         private GameObject _row;
+        private UIText _label;
         private UISelector _sel;
         private float _nextPoll;
         private bool _loggedError;
         private bool _loggedCrewError;
+
+        private void OnEnable()
+        {
+            Loc.OnLanguageChanged += RefreshLabel;
+            RefreshLabel();
+        }
+
+        private void OnDisable() => Loc.OnLanguageChanged -= RefreshLabel;
+
+        private static string PlayerLimitLabel =>
+            Loc.Lang == "schinese" ? "房间人数上限" : "Player Limit";
+
+        private void RefreshLabel()
+        {
+            if (_label != null) _label.Text = PlayerLimitLabel;
+        }
 
         private void Update()
         {
@@ -82,6 +100,7 @@ namespace MorePlayer
                     Destroy(_row);
                 }
                 _row = null;
+                _label = null;
                 _sel = null;
                 _selectorPause = pause;
             }
@@ -135,7 +154,7 @@ namespace MorePlayer
             if (room != null) idx = room.GetSiblingIndex() + 1;
             rowRt.SetSiblingIndex(idx);
 
-            UIF.Text(rowRt, LabelName, "房间人数上限", UITheme.SizeBody, UITheme.Ink,
+            _label = UIF.Text(rowRt, LabelName, PlayerLimitLabel, UITheme.SizeBody, UITheme.Ink,
                 TextAlignmentOptions.Left, false, false);
 
             int count = MaxPlayersCore.MaxLimit - MaxPlayersCore.MinLimit + 1;

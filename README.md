@@ -1,6 +1,10 @@
 # MorePlayer
 
-《Mayday Airways》Steam 正式版多人扩展。房主可以在游戏中按 **Esc**，通过「房间人数上限」将上限调为 **1–64 人**
+《Mayday Airways》Steam 正式版多人扩展。房主可以在游戏中按 **Esc**，通过「房间人数上限」将上限调为 **1–64 人**。
+
+界面自动跟随本机游戏语言：简体中文显示「房间人数上限」，英文及其他语言显示 `Player Limit`。切换语言无需重启或额外配置。
+
+The host can set the player limit (1–64) in the Esc menu. The label follows the local game language automatically: Simplified Chinese uses a Chinese label, and all other languages use English.
 
 ## 安装
 
