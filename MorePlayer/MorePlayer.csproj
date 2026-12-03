@@ -6,7 +6,7 @@
     <RootNamespace>MorePlayer</RootNamespace>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-    <Version>1.0.8</Version>
+    <Version>1.0.9</Version>
     <Product>MorePlayer</Product>
     <Description>Raises the Mayday Airways (Steam full version) lobby player cap; adjustable 1-64 by the host from the in-game pause menu and persisted across restarts.</Description>
     <GameDir Condition="'$(GameDir)' == ''">E:\Steam\steamapps\common\Mayday Airways</GameDir>

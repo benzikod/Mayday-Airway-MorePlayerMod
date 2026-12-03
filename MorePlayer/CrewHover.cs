@@ -144,66 +144,51 @@ namespace MorePlayer
         }
     }
 
-    internal sealed class CrewButtonLift : MonoBehaviour, ICanvasRaycastFilter
+    internal sealed class CrewButtonLift : MonoBehaviour
     {
         private RectTransform _viewport;
         private RectTransform _button;
-        private Canvas _parentCanvas;
-        private Canvas _layer;
-        private GraphicRaycaster _raycaster;
-        private Graphic[] _masked;
+        private MaskableGraphic[] _masked;
         private bool _lifted;
 
         public void Bind(RectTransform viewport)
         {
             _viewport = viewport;
             _button = (RectTransform)transform;
-            _parentCanvas = transform.parent.GetComponentInParent<Canvas>();
         }
-
-        // An override-sorting canvas stops the usual ancestor raycast walk at the button.
-        public bool IsRaycastLocationValid(Vector2 point, Camera camera) =>
-            _viewport != null && RectTransformUtility.RectangleContainsScreenPoint(_viewport, point, camera);
 
         private void LateUpdate()
         {
-            if (_parentCanvas == null || _viewport == null) return;
+            if (_viewport == null) return;
             Vector3 scale = _button.localScale;
             bool enlarged = scale.x > 1.005f || scale.y > 1.005f;
             Vector2 center = _viewport.InverseTransformPoint(_button.TransformPoint(_button.rect.center));
             SetLifted(enlarged && _viewport.rect.Contains(center));
         }
 
-        private void OnDisable() => SetLifted(false);
+        private void OnDisable()
+        {
+            if (_lifted) SetLifted(false);
+            _masked = null;
+        }
 
         private void SetLifted(bool lifted)
         {
-            if (_layer == null)
+            if (_masked == null)
             {
-                if (!lifted || GetComponent<Canvas>() != null) return;
-                _layer = gameObject.AddComponent<Canvas>();
-                _raycaster = gameObject.AddComponent<GraphicRaycaster>();
-                _masked = System.Array.FindAll(GetComponentsInChildren<Graphic>(true),
-                    graphic => graphic is MaskableGraphic maskable && maskable.maskable);
+                if (!lifted) return;
+                _masked = System.Array.FindAll(GetComponentsInChildren<MaskableGraphic>(true),
+                    graphic => graphic.maskable);
             }
 
-            if (_lifted != lifted)
-            {
-                _lifted = lifted;
-                // A nested canvas silently ignores overrideSorting while disabled, so
-                // toggle it back on first; otherwise the flag sticks and every later
-                // lift is skipped, leaving the enlarged button clipped by the mask.
-                _layer.enabled = true;
-                _layer.overrideSorting = lifted;
-                _layer.enabled = lifted;
-                _raycaster.enabled = lifted;
-                foreach (var graphic in _masked)
-                    if (graphic is MaskableGraphic maskable && maskable != null) maskable.maskable = !lifted;
-            }
-
-            if (!lifted) return;
-            _layer.sortingLayerID = _parentCanvas.sortingLayerID;
-            _layer.sortingOrder = _parentCanvas.sortingOrder + 1;
+            if (_lifted == lifted) return;
+            _lifted = lifted;
+            // Never give the button its own Canvas: a nested canvas with override sorting
+            // is dropped entirely while an ancestor Mask/RectMask2D stays active, which is
+            // what made the enlarged buttons vanish. Dropping the mask on the graphics
+            // instead lets the hovered button render past the scroll viewport safely.
+            foreach (var graphic in _masked)
+                if (graphic != null) graphic.maskable = !lifted;
         }
     }
 }
